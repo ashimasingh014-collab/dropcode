@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dropcode</title>
+<style>
+:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:auto;padding:1rem}
+h1{font-size:2rem;margin:.5rem 0}h2{font-size:1.15rem;border-top:2px solid;padding-top:.8rem;margin-top:2rem}
+input,button,select{font:inherit;padding:.45rem .7rem;margin:.2rem .2rem .2rem 0;max-width:100%}
+#code{font:600 1.6rem ui-monospace,monospace;text-transform:uppercase;letter-spacing:.15em;width:100%;box-sizing:border-box}
+progress{width:100%}li{margin:.6rem 0;overflow-wrap:anywhere}[hidden]{display:none}
+</style>
+<h1>Dropcode</h1><p id="msg" role="status"></p>
+<h2>Receive a file</h2>
+<form id="get"><input id="code" maxlength="10" placeholder="Enter code" aria-label="Sharing code" required><button>Find file</button></form>
+<p id="found"></p>
+<form id="login"><h2>Sign in to send</h2>
+<input name="name" placeholder="Username" autocomplete="username" required><input name="password" type="password" placeholder="Password" autocomplete="current-password" minlength="8" required>
+<button value="login">Sign in</button><button value="register">Create account</button></form>
+<div id="app" hidden><h2>Send a file</h2>
+<input type="file" id="file" aria-label="File"><select id="hours" aria-label="Code lifetime"><option value="1">1 hour</option><option value="24" selected>24 hours</option><option value="168">7 days</option></select>
+<button id="up">Upload</button><button id="logout">Sign out</button><progress id="bar" max="1" value="0" hidden></progress>
+<h2>Your files</h2><ul id="files"></ul><h2>History</h2><ul id="events"></ul></div>
+<script src="/app.js"></script></html>

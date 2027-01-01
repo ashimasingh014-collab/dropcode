@@ -1,0 +1,31 @@
+// End-to-end checks: node test.js
+const {spawn}=require('child_process'),crypto=require('crypto'),fs=require('fs'),os=require('os'),assert=require('assert');
+const dir=fs.mkdtempSync(os.tmpdir()+'/dc-'),B='http://localhost:3999';
+const srv=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:3999,DATA_DIR:dir,CHUNK_SIZE:1024},stdio:['ignore','pipe','inherit']});
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const call=(p,method='GET',body,cookie='',h={})=>fetch(B+p,{method,body,headers:{'X-App':'1',cookie,...h}});
+srv.stdout.once('data',async()=>{try{
+ const user=async name=>(await call('/api/register','POST',JSON.stringify({name,password:'password123'}))).headers.get('set-cookie').split(';')[0];
+ const a=await user('alice'),b=await user('bobby'),data=crypto.randomBytes(2500);
+ const parts=[0,1,2].map(i=>data.subarray(i*1024,(i+1)*1024));
+ const init=JSON.stringify({name:'x.bin',size:2500,hashes:parts.map(sha)});
+ const f=await(await call('/api/uploads','POST',init,a)).json();
+ const put=(i,body,c=a)=>call(`/api/uploads/${f.id}/parts/${i}`,'PUT',body,c);
+ const done=()=>call(`/api/uploads/${f.id}/complete`,'POST','{}',a);
+ assert.equal((await put(0,parts[0])).status,200);
+ assert.equal((await put(1,parts[0])).status,422,'bad checksum');
+ assert.equal((await put(1,parts[1],b)).status,404,'other user');
+ assert.equal((await done()).status,409,'incomplete');
+ const again=await(await call('/api/uploads','POST',init,a)).json();
+ assert.deepEqual([again.id,again.received],[f.id,[0]],'resume');
+ await Promise.all([put(1,parts[1]),put(1,parts[1]),put(2,parts[2])]);
+ const [x,y]=await Promise.all([done(),done()].map(async r=>(await r).json()));
+ assert.equal(x.code,y.code,'idempotent complete');
+ const get=async h=>Buffer.from(await(await call('/d/'+x.code,'GET',undefined,'',h)).arrayBuffer());
+ assert.equal(sha(await get()),sha(data),'integrity');
+ assert.deepEqual(await get({Range:'bytes=2000-'}),data.subarray(2000),'range');
+ assert.equal((await call(`/api/files/${f.id}/revoke`,'POST',undefined,b)).status,404);
+ await call(`/api/files/${f.id}/revoke`,'POST',undefined,a);
+ assert.equal((await call('/d/'+x.code)).status,404,'revoked');
+ console.log('All tests passed');
+}catch(e){console.error(e);process.exitCode=1}finally{srv.kill();fs.rmSync(dir,{recursive:true,force:true})}});
